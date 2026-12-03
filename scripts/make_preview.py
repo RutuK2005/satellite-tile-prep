@@ -18,8 +18,7 @@ import pandas as pd
 
 from tileprep.degrade import bicubic_upsample
 
-PANEL = 256  # display size of each panel in pixels
-
+PANEL = 256
 
 def to_uint8(tile: np.ndarray) -> np.ndarray:
     rgb = np.clip(tile[..., :3], 0, 1) if tile.shape[2] >= 3 else np.repeat(tile, 3, axis=2)
@@ -50,12 +49,11 @@ def main() -> None:
 
     root = Path(args.pairs)
     pairs = pd.read_csv(root / "pairs.csv")
-    pairs = pairs[pairs["dihedral_k"] == 0]  # originals only, not augmented copies
+    pairs = pairs[pairs["dihedral_k"] == 0]  
     if args.pair_id:
         row = pairs[pairs["pair_id"] == args.pair_id].iloc[0]
     else:
-        # Variance of the Laplacian rewards sharp edges (roads, buildings) and
-        # ignores smooth bright areas such as cloud.
+     
         detail = [sharpness(np.load(root / p)) for p in pairs["hr_path"]]
         row = pairs.iloc[int(np.argmax(detail))]
 
@@ -71,7 +69,7 @@ def main() -> None:
         panel(to_uint8(lr), f"LR {lr.shape[0]}px (x{scale} down)"),
         gap,
         panel(to_uint8(bicubic), "Bicubic upsample of LR"),
-    ])  # fmt: skip
+    ]) 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(out), montage, [cv2.IMWRITE_PNG_COMPRESSION, 9])
