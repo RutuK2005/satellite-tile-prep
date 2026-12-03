@@ -18,7 +18,6 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-# Rough surface reflectance per class, in OpenCV band order: B, G, R, NIR.
 CLASSES = {
     "crop": (0.04, 0.09, 0.06, 0.42),
     "soil": (0.14, 0.18, 0.24, 0.30),
@@ -54,7 +53,7 @@ def make_fields(height: int, width: int, rng: np.random.Generator) -> np.ndarray
         for x0, x1 in zip(np.r_[0, xs], xs, strict=False):
             name = rng.choice(["crop", "crop", "soil", "dry_grass"])
             scene[y0:y1, x0:x1] = np.array(CLASSES[name]) * rng.uniform(0.8, 1.2)
-            # crop rows: faint stripes inside the field
+            
             if name == "crop":
                 stripes = 1 + 0.06 * np.sin(np.arange(y0, min(y1, big_h)) * rng.uniform(0.5, 1.5))
                 scene[y0:y1, x0:x1] *= stripes[:, None, None]
@@ -69,12 +68,12 @@ def make_scene(height: int, width: int, seed: int) -> np.ndarray:
     rng = np.random.default_rng(seed)
     scene = make_fields(height, width, rng)
 
-    # Forest patches where low-frequency noise is high, with leafy texture.
+
     forest = smooth_noise(height, width, 160, rng) > 0.72
     texture = 1 + 0.15 * (smooth_noise(height, width, 4, rng) - 0.5)
     scene[forest] = np.array(CLASSES["forest"]) * texture[forest, None]
 
-    # Small town: cluster of buildings.
+ 
     cy, cx = rng.integers(height // 4, 3 * height // 4), rng.integers(width // 4, 3 * width // 4)
     town = np.zeros((height, width), np.uint8)
     for _ in range(120):
@@ -83,7 +82,7 @@ def make_scene(height: int, width: int, seed: int) -> np.ndarray:
         cv2.rectangle(town, (int(x), int(y)), (int(x + w), int(y + h)), 1, -1)
     paint(scene, town, "urban")
 
-    # Roads: straight lines across the scene, one passing through the town.
+   
     roads = np.zeros((height, width), np.uint8)
     for _ in range(3):
         p0 = (int(rng.integers(0, width)), 0)
@@ -92,7 +91,6 @@ def make_scene(height: int, width: int, seed: int) -> np.ndarray:
     cv2.line(roads, (0, int(cy)), (width - 1, int(cy + rng.integers(-200, 200))), 1, 4)
     paint(scene, roads, "road")
 
-    # River: a sine-shaped polyline with a random phase.
     ys = np.arange(0, height, 4)
     xs = width * 0.3 + 120 * np.sin(ys / 180 + rng.uniform(0, 6)) + 40 * np.sin(ys / 47)
     river = np.zeros((height, width), np.uint8)
@@ -100,17 +98,16 @@ def make_scene(height: int, width: int, seed: int) -> np.ndarray:
     cv2.polylines(river, [points], False, 1, int(rng.integers(14, 24)))
     paint(scene, river, "water")
 
-    # Soften class edges (mixed pixels) and add sensor noise.
     scene = cv2.GaussianBlur(scene, (0, 0), 0.8)
     scene += rng.normal(0, 0.004, scene.shape).astype(np.float32)
 
-    # Clouds: blobs of smooth noise blended towards bright white.
+
     cloud_alpha = np.clip((smooth_noise(height, width, 220, rng) - 0.9) * 20, 0, 1)
     cloud_alpha = cv2.GaussianBlur(cloud_alpha, (0, 0), 3)[..., None]
     scene = scene * (1 - cloud_alpha) + CLOUD * cloud_alpha
 
     out = np.clip(scene * 10_000, 1, 65_535).astype(np.uint16)
-    # Nodata wedge in a random corner, like the edge of a satellite swath.
+
     depth = rng.uniform(0.25, 0.45)
     wedge = np.array(
         [[0, height - 1], [0, int(height * (1 - depth))], [int(width * depth), height - 1]],
@@ -118,7 +115,7 @@ def make_scene(height: int, width: int, seed: int) -> np.ndarray:
     )
     mask = np.zeros((height, width), np.uint8)
     cv2.fillPoly(mask, [wedge], 1)
-    mask = np.rot90(mask, int(rng.integers(0, 4)))  # scenes are square, so shape is unchanged
+    mask = np.rot90(mask, int(rng.integers(0, 4))) 
     out[mask > 0] = 0
     return out
 
